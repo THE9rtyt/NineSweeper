@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +16,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,10 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -46,9 +50,21 @@ import com.the9rtyt.ninesweeper.ui.theme.game_won_color
 import com.the9rtyt.ninesweeper.ui.theme.game_lost_color
 
 class MainActivity : ComponentActivity() {
+    private lateinit var prefs: SharedPreferences
+    private var fieldSizeX by mutableIntStateOf(13)
+    private var fieldSizeY by mutableIntStateOf(25)
+    private var mineCount by mutableIntStateOf(69)
+    private var showSettings by mutableStateOf(false)
+    private var field by mutableStateOf(MineField(fieldSizeX, fieldSizeY, mineCount))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-//        enableEdgeToEdge()
+        //        enableEdgeToEdge()
+        prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        fieldSizeX = prefs.getInt("sizeX", 13)
+        fieldSizeY = prefs.getInt("sizeY", 25)
+        mineCount = prefs.getInt("mines", 69)
+        field = MineField(fieldSizeX, fieldSizeY, mineCount)
 
         setContent {
             NineSweeperTheme {
@@ -57,32 +73,51 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize(),
                     color = MaterialTheme.colorScheme.primary
                 ) {
-                    val field = MineField(13, 25, 69)
-
-                    Column(
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .padding(4.dp)
-                    ) {
-                        NineControlsView(
-                            field = field,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
-                                .background(MaterialTheme.colorScheme.secondary)
+                    if (showSettings) {
+                        SettingsScreen(
+                            sizeX = fieldSizeX,
+                            sizeY = fieldSizeY,
+                            mines = mineCount,
+                            onSettingsChanged = { newX, newY, newMines ->
+                                fieldSizeX = newX
+                                fieldSizeY = newY
+                                mineCount = newMines
+                                prefs.edit().apply {
+                                    putInt("sizeX", newX)
+                                    putInt("sizeY", newY)
+                                    putInt("mines", newMines)
+                                    apply()
+                                }
+                                field = MineField(newX, newY, newMines)
+                            },
+                            onClose = { showSettings = false }
                         )
-
-                        Spacer(
+                    } else {
+                        Column(
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .height(4.dp)
-                        )
-
-                        MineFieldView(
-                            field = field,
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.secondary)
-                        )
+                                .padding(4.dp)
+                        ) {
+                            NineControlsView(
+                                field = field,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .background(MaterialTheme.colorScheme.secondary),
+                                showSettings = field.isReady() && !showSettings,
+                                onSettingsClick = { showSettings = true }
+                            )
+                            Spacer(
+                                modifier = Modifier
+                                    .height(4.dp)
+                            )
+                            MineFieldView(
+                                field = field,
+                                modifier = Modifier
+                                    .background(MaterialTheme.colorScheme.secondary)
+                            )
+                        }
                     }
                 }
             }
@@ -91,37 +126,64 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun NineControlsView(field: MineField, modifier: Modifier = Modifier) {
-    Box(
-        contentAlignment = Alignment.Center,
+fun NineControlsView(
+    field: MineField,
+    modifier: Modifier = Modifier,
+    showSettings: Boolean = true,
+    onSettingsClick: () -> Unit = {}
+) {
+    Row(
         modifier = modifier
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.secondary),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        //draw mine count
+        // draw mine count on the left
         Text(
             text = "${field.mines - field.flagCount}",
             fontSize = 40.sp,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
+//            modifier = Modifier.align { i, i1 ->  }
         )
 
-        //draw reset mine
-        Image(
-            bitmap = ImageBitmap.imageResource(R.drawable.mine_square),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(1f)
-                .clickable { field.gameReset() }
-                .background(color = if(field.isWon()) game_won_color else (if(field.isLost()) game_lost_color else Color(
-                    0x00000000
-                )))
-        )
-
-        //draw flag/mine mode
+        // settings/reset button
         Box(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
+                .aspectRatio(1f)
+//                .weight(1f)
+        ) {
+            if (showSettings) {
+            // settings button
+            Box(
+                modifier = Modifier
+                    .aspectRatio(1f)
+                    .clickable { onSettingsClick() }
+                    .fillMaxSize()
+                    .background(Color.Blue)
+            )
+
+            } else {
+
+            // reset button
+            Image(
+                bitmap = ImageBitmap.imageResource(R.drawable.mine_square),
+                contentDescription = null,
+                modifier = Modifier
+                    .aspectRatio(1f)
+                    .clickable { field.gameReset() }
+                    .fillMaxSize()
+                    .background(
+                        color = if (field.isWon()) game_won_color
+                        else if (field.isLost()) game_lost_color
+                        else Color(0x00000000)
+                    )
+            )
+            }
+        }
+
+        // flag / mine mode button
+        Box(
+            modifier = Modifier
                 .aspectRatio(1f)
                 .clickable { field.flagMode = !field.flagMode }
         ) {
@@ -132,13 +194,11 @@ fun NineControlsView(field: MineField, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .zIndex(if (field.flagMode) 1f else -1f)
             )
-
             Image(
                 bitmap = ImageBitmap.imageResource(R.drawable.mine_square),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-
             )
         }
     }
@@ -270,10 +330,20 @@ fun FieldPreview() {
                 modifier = Modifier.scale(1.0f),
                 contentAlignment = Alignment.Center
             ) {
-                MineFieldView(
+
+                NineControlsView(
                     field = field,
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(MaterialTheme.colorScheme.secondary),
+                    showSettings = false,
+                    onSettingsClick = { }
                 )
+//                MineFieldView(
+//                    field = field,
+//                    modifier = Modifier
+//                )
             }
         }
     }

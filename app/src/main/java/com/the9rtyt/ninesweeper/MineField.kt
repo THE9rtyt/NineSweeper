@@ -209,6 +209,11 @@ class MineField(
         return gameStatus.value == GameStatus.LOST
     }
 
+    /**
+     * Returns true when the field is completely covered and the game has not yet started.
+     */
+    fun isReady(): Boolean = gameStatus.value == GameStatus.READY
+
     override fun toString(): String {
         return "NineField"
     }
