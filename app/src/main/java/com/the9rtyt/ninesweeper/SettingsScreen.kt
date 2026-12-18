@@ -32,19 +32,22 @@ fun SettingsScreen(
     sizeY: Int,
     mines: Int,
     onSettingsChanged: (Int, Int, Int) -> Unit,
-    onClose: () -> Unit,
+    onClose: () -> Unit
 ) {
     // Local state mirrors the incoming values to provide immediate feedback.
-    val localSizeX = remember { mutableStateOf(sizeX) }
-    val localSizeY = remember { mutableStateOf(sizeY) }
-    val localMines = remember { mutableStateOf(mines) }
+    val sizeXText = remember { mutableStateOf(sizeX.toString()) }
+    val sizeYText = remember { mutableStateOf(sizeY.toString()) }
+    val minesText = remember { mutableStateOf(mines.toString()) }
 
-    // Ensure mines never exceed the maximum possible for the current size.
-    val maxMines = (localSizeX.value * localSizeY.value) - 1
-
-    // Whenever a value changes we propagate it.
-    fun propagate() {
-        onSettingsChanged(localSizeX.value, localSizeY.value, localMines.value)
+    // Function to commit the text values to integers and propagate changes
+    fun commit() {
+        val x = sizeXText.value.toIntOrNull()?.coerceIn(2, 99) ?: sizeX
+        val y = sizeYText.value.toIntOrNull()?.coerceIn(2, 99) ?: sizeY
+        val m = minesText.value.toIntOrNull()?.coerceIn(1, x * y - 1) ?: mines
+        onSettingsChanged(x, y, m)
+        sizeXText.value = x.toString()
+        sizeYText.value = y.toString()
+        minesText.value = m.toString()
     }
 
     Column(
@@ -60,7 +63,10 @@ fun SettingsScreen(
         ) {
             Text("Settings", fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp).weight(.7f))
 
-            Button(onClick = onClose, modifier = Modifier.weight(.3f)) {
+            Button(onClick = {
+                commit()
+                onClose()
+            }, modifier = Modifier.weight(.3f)) {
                 Text("Back", fontSize = 20.sp)
             }
         }
@@ -73,20 +79,16 @@ fun SettingsScreen(
         ) {
             Text("Field X", modifier = Modifier.weight(1f))
             OutlinedTextField(
-                value = localSizeX.value.toString(),
-                onValueChange = { text ->
-                    val parsed = text.toIntOrNull()
-                    if (parsed != null) {
-                        val clamped = parsed.coerceIn(2, 99)
-                        localSizeX.value = clamped
-                        if (localMines.value > maxMines) localMines.value = maxMines
-                        propagate()
-                    }
+                value = sizeXText.value,
+                onValueChange = { newValue -> 
+                    // Only allow digits
+                    val filtered = newValue.filter(Char::isDigit)
+                    sizeXText.value = filtered
                 },
                 modifier = Modifier.weight(3f),
                 singleLine = true
             )
-            Text(localSizeX.value.toString(), modifier = Modifier.padding(start = 8.dp))
+            Text(sizeXText.value, modifier = Modifier.padding(start = 8.dp))
         }
 
         // Field Y
@@ -97,20 +99,16 @@ fun SettingsScreen(
         ) {
             Text("Field Y", modifier = Modifier.weight(1f))
             OutlinedTextField(
-                value = localSizeY.value.toString(),
-                onValueChange = { text ->
-                    val parsed = text.toIntOrNull()
-                    if (parsed != null) {
-                        val clamped = parsed.coerceIn(2, 99)
-                        localSizeY.value = clamped
-                        if (localMines.value > maxMines) localMines.value = maxMines
-                        propagate()
-                    }
+                value = sizeYText.value,
+                onValueChange = { newValue -> 
+                    // Only allow digits
+                    val filtered = newValue.filter(Char::isDigit)
+                    sizeYText.value = filtered
                 },
                 modifier = Modifier.weight(3f),
                 singleLine = true
             )
-            Text(localSizeY.value.toString(), modifier = Modifier.padding(start = 8.dp))
+            Text(sizeYText.value, modifier = Modifier.padding(start = 8.dp))
         }
 
         // Mines
@@ -121,19 +119,16 @@ fun SettingsScreen(
         ) {
             Text("Mines", modifier = Modifier.weight(1f))
             OutlinedTextField(
-                value = localMines.value.toString(),
-                onValueChange = { text ->
-                    val parsed = text.toIntOrNull()
-                    if (parsed != null) {
-                        val clamped = parsed.coerceIn(1, maxMines)
-                        localMines.value = clamped
-                        propagate()
-                    }
+                value = minesText.value,
+                onValueChange = { newValue -> 
+                    // Only allow digits
+                    val filtered = newValue.filter(Char::isDigit)
+                    minesText.value = filtered
                 },
                 modifier = Modifier.weight(3f),
                 singleLine = true
             )
-            Text(localMines.value.toString(), modifier = Modifier.padding(start = 8.dp))
+            Text(minesText.value, modifier = Modifier.padding(start = 8.dp))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
